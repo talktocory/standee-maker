@@ -1,35 +1,31 @@
 # TTRPG Standee Maker
 
-A browser-only tool for creating printable front-and-back character standees for tabletop RPGs.
+A standalone browser application for turning character artwork into a printable fold-over TTRPG standee.
 
-## GitHub Pages
+## Use
 
-This repository is ready to publish from the repository root.
+1. Open `standee-maker.html` in Chrome, Edge, Firefox, or Safari.
+2. Paste an image from the clipboard, drag/drop an image, or choose a file.
+3. Drag the character to reposition it.
+4. Use Image Size / Zoom to resize the image.
+5. Choose an aspect ratio for the crop window.
+6. Adjust the fold gap and output resolution.
+7. Click **Create Standee**.
+8. Click **Download Standee** to save the merged PNG.
 
-1. Create a GitHub repository.
-2. Upload `index.html`, `styles.css`, `app.js`, and `.nojekyll` to the repository root.
-3. Open **Settings → Pages**.
-4. Under **Build and deployment**, choose **Deploy from a branch**.
-5. Select the `main` branch and `/ (root)`.
-6. Save.
+The generated PNG contains the vertically inverted backside image above the upright frontside image, with a configurable folding gap between them.
 
-The site will be available at:
+No installation or server is required. Image processing stays in the browser.
 
-`https://YOUR-USERNAME.github.io/YOUR-REPOSITORY/`
+## Physical print sizing
 
-## Project structure
+Output dimensions are calculated from tabletop scale, DPI, and the character's in-game height. The app treats a 6-foot / 182.88 cm character as 28 mm or 32 mm tall at the corresponding selected tabletop scale, and scales other character heights proportionally. The front and vertically inverted back meet directly at the fold line with a 0 px gap.
 
-```text
-/
-├── index.html
-├── styles.css
-├── app.js
-├── .nojekyll
-└── README.md
-```
+## Browser download note
 
-All application paths are relative (`./styles.css` and `./app.js`), so the app works both at a GitHub Pages project URL and at a custom domain.
+The download button uses a Blob-based PNG download for broad browser compatibility. If a browser blocks direct downloads, the app will attempt to open the generated PNG in a new tab so it can be saved manually.
 
-## Privacy
 
-Character images are read and processed locally in the browser. The current application does not upload images to a server.
+## Live preview
+
+The standee preview regenerates automatically when you reposition or zoom the character, change the crop aspect ratio, or adjust physical print sizing. There is no separate Create Standee step.
