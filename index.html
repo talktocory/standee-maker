@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Create printable front-and-back character standees for tabletop RPGs." />
+  <title>TTRPG Standee Maker</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <main class="app">
+    <h1>TTRPG Standee Maker</h1>
+    <p class="subtitle">
+      Drop, paste, or choose a character image. Position it inside the crop window, choose the standee proportions,
+      and the print-ready front-and-back preview updates automatically as you work.
+    </p>
+
+    <div class="layout">
+      <section class="panel">
+        <div class="panel-header">
+          <h2>1. Position Character</h2>
+          <span class="status" id="sourceStatus">No image loaded</span>
+        </div>
+        <div class="panel-body">
+          <div class="drop-zone" id="dropZone" tabindex="0" aria-label="Image drop zone">
+            <canvas id="editorCanvas"></canvas>
+            <div class="empty-state" id="emptyState">
+              <strong>Paste or drag an image here</strong>
+              You can also choose a file below. After loading, drag the character to reposition it and use the zoom control to resize.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="panel">
+        <div class="panel-header">
+          <h2>Standee Settings</h2>
+        </div>
+        <div class="panel-body controls">
+          <div class="control-group">
+            <label for="fileInput">Image file</label>
+            <input type="file" id="fileInput" accept="image/*" />
+          </div>
+
+          <div class="control-group">
+            <label for="aspectSelect">Window aspect ratio</label>
+            <select id="aspectSelect">
+              <option value="0.5">1:2 — Tall</option>
+              <option value="0.6666667" selected>2:3 — Character</option>
+              <option value="0.75">3:4 — Portrait</option>
+              <option value="1">1:1 — Square</option>
+              <option value="1.3333333">4:3 — Wide</option>
+              <option value="custom">Custom</option>
+            </select>
+          </div>
+
+          <div class="control-row" id="customAspectRow" style="display:none;">
+            <div class="control-group">
+              <label for="customWidth">Width</label>
+              <input type="number" id="customWidth" min="1" max="20" value="2" step="0.1" />
+            </div>
+            <div class="control-group">
+              <label for="customHeight">Height</label>
+              <input type="number" id="customHeight" min="1" max="20" value="3" step="0.1" />
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label for="zoomRange">Image size / zoom</label>
+            <input type="range" id="zoomRange" min="0.25" max="4" step="0.01" value="1" />
+            <div class="hint">Drag directly on the image to reposition it.</div>
+          </div>
+
+          <div class="control-row">
+            <div class="control-group">
+              <label for="tabletopScale">Tabletop scale</label>
+              <select id="tabletopScale">
+                <option value="28" selected>28 mm</option>
+                <option value="32">32 mm</option>
+              </select>
+            </div>
+            <div class="control-group">
+              <label for="dpiInput">DPI</label>
+              <input type="number" id="dpiInput" min="72" max="1200" value="300" step="1" />
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label>Character height</label>
+            <div class="control-row">
+              <select id="heightUnit" aria-label="Character height unit">
+                <option value="ft" selected>Feet</option>
+                <option value="cm">Centimetres</option>
+              </select>
+              <input type="number" id="characterHeight" min="0.1" max="1000" value="6" step="0.1" aria-label="Character in-game height" />
+            </div>
+            <div class="hint" id="outputInfo">Calculated output size will appear here.</div>
+          </div>
+
+          <div class="button-row single">
+            <button class="primary" id="downloadBtn" disabled>Download Standee</button>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="control-group">
+            <label>2. Standee Preview</label>
+            <div class="preview-wrap">
+              <canvas id="outputCanvas"></canvas>
+              <div class="preview-empty" id="previewEmpty">
+                Your standee preview will appear here automatically.
+              </div>
+            </div>
+          </div>
+
+          <div class="status" id="status"></div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
