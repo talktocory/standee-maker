@@ -1,3 +1,4 @@
+\
 const editorCanvas = document.getElementById('editorCanvas');
 const editorCtx = editorCanvas.getContext('2d');
 const outputCanvas = document.getElementById('outputCanvas');
@@ -30,6 +31,121 @@ let offsetY = 0;
 let dragging = false;
 let lastPointerX = 0;
 let lastPointerY = 0;
+
+
+function uint32ToBytes(value) {
+  return new Uint8Array([
+    (value >>> 24) & 0xff,
+    (value >>> 16) & 0xff,
+    (value >>> 8) & 0xff,
+    value & 0xff
+  ]);
+}
+
+function readUint32(bytes, offset) {
+  return (
+    ((bytes[offset] << 24) >>> 0) |
+    (bytes[offset + 1] << 16) |
+    (bytes[offset + 2] << 8) |
+    bytes[offset + 3]
+  ) >>> 0;
+}
+
+function concatUint8Arrays(...arrays) {
+  const totalLength = arrays.reduce((sum, arr) => sum + arr.length, 0);
+  const result = new Uint8Array(totalLength);
+  let offset = 0;
+  for (const arr of arrays) {
+    result.set(arr, offset);
+    offset += arr.length;
+  }
+  return result;
+}
+
+function crc32(bytes) {
+  let crc = 0xffffffff;
+  for (let i = 0; i < bytes.length; i += 1) {
+    crc ^= bytes[i];
+    for (let j = 0; j < 8; j += 1) {
+      const mask = -(crc & 1);
+      crc = (crc >>> 1) ^ (0xedb88320 & mask);
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function createPngChunk(type, data) {
+  const typeBytes = new TextEncoder().encode(type);
+  const chunkBody = concatUint8Arrays(typeBytes, data);
+  const chunkCrc = uint32ToBytes(crc32(chunkBody));
+  return concatUint8Arrays(uint32ToBytes(data.length), chunkBody, chunkCrc);
+}
+
+async function setPngDpiMetadata(blob, dpi) {
+  const pngBytes = new Uint8Array(await blob.arrayBuffer());
+  const pngSignature = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+
+  for (let i = 0; i < pngSignature.length; i += 1) {
+    if (pngBytes[i] !== pngSignature[i]) {
+      throw new Error('The exported file is not a valid PNG.');
+    }
+  }
+
+  const pixelsPerMeter = Math.max(1, Math.round(Number(dpi) * 39.37007874015748));
+  const physData = new Uint8Array(9);
+  physData.set(uint32ToBytes(pixelsPerMeter), 0);
+  physData.set(uint32ToBytes(pixelsPerMeter), 4);
+  physData[8] = 1; // unit specifier: meter
+  const physChunk = createPngChunk('pHYs', physData);
+
+  let offset = 8;
+  let ihdrEnd = -1;
+
+  while (offset < pngBytes.length) {
+    const length = readUint32(pngBytes, offset);
+    const type = String.fromCharCode(
+      pngBytes[offset + 4],
+      pngBytes[offset + 5],
+      pngBytes[offset + 6],
+      pngBytes[offset + 7]
+    );
+    const chunkEnd = offset + 12 + length;
+
+    if (type === 'IHDR') {
+      ihdrEnd = chunkEnd;
+    }
+
+    if (type === 'pHYs') {
+      return new Blob([
+        pngBytes.slice(0, offset),
+        physChunk,
+        pngBytes.slice(chunkEnd)
+      ], { type: 'image/png' });
+    }
+
+    if (type === 'IDAT') {
+      const insertAt = ihdrEnd > -1 ? ihdrEnd : offset;
+      return new Blob([
+        pngBytes.slice(0, insertAt),
+        physChunk,
+        pngBytes.slice(insertAt)
+      ], { type: 'image/png' });
+    }
+
+    if (type === 'IEND') {
+      const insertAt = ihdrEnd > -1 ? ihdrEnd : offset;
+      return new Blob([
+        pngBytes.slice(0, insertAt),
+        physChunk,
+        pngBytes.slice(insertAt)
+      ], { type: 'image/png' });
+    }
+
+    offset = chunkEnd;
+  }
+
+  throw new Error('Unable to write PNG metadata.');
+}
 
 function currentAspect() {
   if (aspectSelect.value === 'custom') {
@@ -318,17 +434,19 @@ function renderCrop(targetCanvas, targetCtx) {
 
 downloadBtn.addEventListener('click', () => {
   if (downloadBtn.disabled) return;
-  statusEl.textContent = 'Preparing PNG download…';
+  const { dpi, outW, outH } = calculatedOutputSize();
+  statusEl.textContent = `Preparing ${outW} × ${outH * 2}px PNG at ${dpi} DPI…`;
 
   try {
-    outputCanvas.toBlob((blob) => {
+    outputCanvas.toBlob(async (blob) => {
       if (!blob) {
         statusEl.textContent = 'Could not create the PNG. Try changing a setting and downloading again.';
         return;
       }
 
       try {
-        const url = URL.createObjectURL(blob);
+        const pngWithMetadata = await setPngDpiMetadata(blob, dpi);
+        const url = URL.createObjectURL(pngWithMetadata);
         const link = document.createElement('a');
         link.href = url;
         link.download = 'ttrpg-standee.png';
@@ -337,16 +455,30 @@ downloadBtn.addEventListener('click', () => {
         link.click();
         link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1500);
-        statusEl.textContent = 'Download started. Check your browser downloads.';
+        statusEl.textContent = `Download started. Exported ${outputCanvas.width} × ${outputCanvas.height}px PNG with ${dpi} DPI metadata.`;
       } catch (err) {
+        console.error('PNG metadata export failed:', err);
         try {
-          const dataUrl = outputCanvas.toDataURL('image/png');
-          const fallback = window.open(dataUrl, '_blank');
-          statusEl.textContent = fallback
-            ? 'The PNG opened in a new tab. Save the image from there.'
-            : 'Your browser blocked the download. Allow pop-ups/downloads for this page and try again.';
-        } catch (fallbackErr) {
-          statusEl.textContent = 'Your browser blocked the PNG download.';
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = 'ttrpg-standee.png';
+          link.style.display = 'none';
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1500);
+          statusEl.textContent = `Download started, but DPI metadata could not be written. Pixel size is still ${outputCanvas.width} × ${outputCanvas.height}px.`;
+        } catch (fallbackDownloadErr) {
+          try {
+            const dataUrl = outputCanvas.toDataURL('image/png');
+            const fallback = window.open(dataUrl, '_blank');
+            statusEl.textContent = fallback
+              ? 'The PNG opened in a new tab. Save the image from there.'
+              : 'Your browser blocked the download. Allow pop-ups/downloads for this page and try again.';
+          } catch (fallbackErr) {
+            statusEl.textContent = 'Your browser blocked the PNG download.';
+          }
         }
       }
     }, 'image/png');
