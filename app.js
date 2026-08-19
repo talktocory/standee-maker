@@ -1,4 +1,3 @@
-\
 const editorCanvas = document.getElementById('editorCanvas');
 const editorCtx = editorCanvas.getContext('2d');
 const outputCanvas = document.getElementById('outputCanvas');
